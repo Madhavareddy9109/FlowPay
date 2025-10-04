@@ -14,10 +14,10 @@ interface LoginScreenProps {
 export function LoginScreen({ onLogin, onShowSignup }: LoginScreenProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [errors, setErrors] = useState<{[key: string]: string}>({});
+  const [errors, setErrors] = useState<{ [key: string]: string }>({});
 
   const validateForm = () => {
-    const newErrors: {[key: string]: string} = {};
+    const newErrors: { [key: string]: string } = {};
     
     if (!email) {
       newErrors.email = 'Email is required';
@@ -38,7 +38,17 @@ export function LoginScreen({ onLogin, onShowSignup }: LoginScreenProps) {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (validateForm()) {
-      onLogin(email, password);
+      // Hardcoded demo login (no backend)
+      if (
+        (email === "admin@company.com" && password === "demo123") ||
+        (email === "manager@company.com" && password === "demo123") ||
+        (email === "employee@company.com" && password === "demo123")
+      ) {
+        alert(`✅ Login successful as ${email}`);
+        onLogin(email, password);
+      } else {
+        setErrors({ general: "❌ Invalid credentials, try demo ones" });
+      }
     }
   };
 
@@ -54,6 +64,10 @@ export function LoginScreen({ onLogin, onShowSignup }: LoginScreenProps) {
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-6">
+          {errors.general && (
+            <p className="text-[#EF4444] text-sm">{errors.general}</p>
+          )}
+
           <div className="space-y-2">
             <Label htmlFor="email" className="text-[#111827]">Email Address</Label>
             <div className="relative">

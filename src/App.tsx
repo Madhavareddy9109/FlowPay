@@ -1,228 +1,220 @@
-import React, { useState, useEffect } from 'react';
-import { SplashScreen } from './components/SplashScreen';
-import { LoginScreen } from './components/LoginScreen';
-import { SignupScreen } from './components/SignupScreen';
-import { AdminDashboard } from './components/AdminDashboard';
-import { ManagerDashboard } from './components/ManagerDashboard';
-import { EmployeeDashboard } from './components/EmployeeDashboard';
-import { ExpenseForm } from './components/ExpenseForm';
-import { ExpenseHistory } from './components/ExpenseHistory';
-import { ApprovalScreen } from './components/ApprovalScreen';
-import { SettingsScreen } from './components/SettingsScreen';
-import { AnalyticsScreen } from './components/AnalyticsScreen';
-import { AddItemScreen } from './components/AddItemScreen';
-import { IntegrationsScreen } from './components/IntegrationsScreen';
-import { WebLayout } from './components/WebLayout';
-import { toast, Toaster } from 'sonner@2.0.3';
+import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import {
+  BadgeIndianRupee,
+  CheckCircle2,
+  CircleDollarSign,
+  Clock3,
+  LogOut,
+  Plus,
+  ReceiptText,
+  ShieldCheck,
+  XCircle
+} from "lucide-react";
+import { api, type Expense, type User, setToken } from "./api";
 
-// Mock user data
-const mockUsers = [
-  { 
-    id: '1', 
-    email: 'admin@company.com', 
-    name: 'John Admin', 
-    role: 'admin', 
-    companyId: 'comp1',
-    avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=admin'
-  },
-  { 
-    id: '2', 
-    email: 'manager@company.com', 
-    name: 'Sarah Manager', 
-    role: 'manager', 
-    companyId: 'comp1',
-    avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=manager'
-  },
-  { 
-    id: '3', 
-    email: 'employee@company.com', 
-    name: 'Mike Employee', 
-    role: 'employee', 
-    companyId: 'comp1',
-    avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=employee'
-  }
-];
-
-// Mock company data
-const mockCompany = {
-  id: 'comp1',
-  name: 'TechCorp Solutions',
-  currency: 'USD',
-  country: 'United States'
+type Dashboard = {
+  status: Array<{ status: Expense["status"]; _count: number; _sum: { amount: number | null } }>;
+  categories: Array<{ category: string; _count: number; _sum: { amount: number | null } }>;
 };
 
-// Mock expense for approval screen
-const mockExpenseForApproval = {
-  id: '1',
-  employeeName: 'Mike Employee',
-  employeeEmail: 'mike@company.com',
-  employeeAvatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=employee',
-  amount: 125.50,
-  currency: 'USD',
-  originalAmount: 125.50,
-  originalCurrency: 'USD',
-  category: 'Travel',
-  description: 'Taxi to client meeting with ABC Corp. The meeting was scheduled at their downtown office and public transport was not available at that time.',
-  date: '2024-10-03',
-  receiptUrl: 'https://images.unsplash.com/photo-1554224155-cfa08c2a758f?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxfHwxNzU5NTQ4NTgwfDA&ixlib=rb-4.1.0&q=80&w=1080',
-  submittedAt: '2024-10-03T14:30:00Z',
-  status: 'pending',
-  department: 'Sales',
-  project: 'ABC Corp Deal',
-  businessJustification: 'Essential travel for closing major client deal worth $50K ARR'
-};
+const DEMO_USERS = ["admin", "manager", "employee"];
 
-export default function App() {
-  const [currentUser, setCurrentUser] = useState(null);
-  const [currentScreen, setCurrentScreen] = useState('splash');
-  const [showSignup, setShowSignup] = useState(false);
-  const [selectedExpense, setSelectedExpense] = useState(null);
-
-  const handleLogin = (email, password) => {
-    const user = mockUsers.find(u => u.email === email);
-    if (user) {
-      setCurrentUser(user);
-      setCurrentScreen(getDashboardForRole(user.role));
-      toast.success(`Welcome back, ${user.name}!`);
-    } else {
-      toast.error('Invalid credentials');
+function Login({ onLogin }: { onLogin: (user: User) => void }) {
+  const [email, setEmail] = useState("employee@flowpay.dev");
+  const [password, setPassword] = useState("demo123");
+  const [error, setError] = useState("");
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setError("");
+    try {
+      const result = await api<{ token: string; user: User }>("/auth/login", {
+        method: "POST",
+        body: JSON.stringify({ email, password })
+      });
+      setToken(result.token);
+      localStorage.setItem("flowpay_user", JSON.stringify(result.user));
+      onLogin(result.user);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Login failed");
     }
   };
-
-  const handleSignup = (userData) => {
-    // In a real app, this would create a new company and admin user
-    const newUser = {
-      id: Date.now().toString(),
-      ...userData,
-      role: 'admin',
-      companyId: 'comp1',
-      avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${userData.name}`
-    };
-    setCurrentUser(newUser);
-    setCurrentScreen('admin-dashboard');
-    toast.success('Company created successfully!');
-  };
-
-  const handleLogout = () => {
-    setCurrentUser(null);
-    setCurrentScreen('login');
-    setShowSignup(false);
-    toast.success('Logged out successfully');
-  };
-
-  const getDashboardForRole = (role) => {
-    switch(role) {
-      case 'admin': return 'admin-dashboard';
-      case 'manager': return 'manager-dashboard';
-      case 'employee': return 'employee-dashboard';
-      default: return 'login';
-    }
-  };
-
-  const handleNavigation = (screen, data = null) => {
-    setCurrentScreen(screen);
-    if (screen === 'approval-screen' && data) {
-      setSelectedExpense(data);
-    }
-  };
-
-  const handleSplashComplete = () => {
-    setCurrentScreen('login');
-  };
-
-  const renderScreen = () => {
-    if (currentScreen === 'splash') {
-      return <SplashScreen onComplete={handleSplashComplete} />;
-    }
-
-    if (!currentUser) {
-      if (showSignup) {
-        return (
-          <SignupScreen 
-            onSignup={handleSignup}
-            onBackToLogin={() => setShowSignup(false)}
-          />
-        );
-      }
-      return (
-        <LoginScreen 
-          onLogin={handleLogin}
-          onShowSignup={() => setShowSignup(true)}
-        />
-      );
-    }
-
-    switch(currentScreen) {
-      case 'admin-dashboard':
-        return <AdminDashboard user={currentUser} company={mockCompany} onNavigate={handleNavigation} />;
-      case 'manager-dashboard':
-        return <ManagerDashboard user={currentUser} company={mockCompany} onNavigate={handleNavigation} />;
-      case 'employee-dashboard':
-        return <EmployeeDashboard user={currentUser} company={mockCompany} onNavigate={handleNavigation} />;
-      case 'expense-form':
-        return <ExpenseForm user={currentUser} company={mockCompany} onBack={() => setCurrentScreen(getDashboardForRole(currentUser.role))} />;
-      case 'expense-history':
-        return <ExpenseHistory user={currentUser} onBack={() => setCurrentScreen(getDashboardForRole(currentUser.role))} />;
-      case 'approval-screen':
-        return <ApprovalScreen 
-          user={currentUser} 
-          expense={selectedExpense || mockExpenseForApproval}
-          onBack={() => setCurrentScreen('manager-dashboard')} 
-        />;
-      case 'settings':
-        return <SettingsScreen 
-          user={currentUser} 
-          company={mockCompany}
-          onBack={() => setCurrentScreen(getDashboardForRole(currentUser.role))} 
-        />;
-      case 'analytics':
-        return <AnalyticsScreen 
-          user={currentUser} 
-          company={mockCompany}
-          onBack={() => setCurrentScreen(getDashboardForRole(currentUser.role))} 
-        />;
-      case 'add-item':
-        return <AddItemScreen 
-          user={currentUser} 
-          company={mockCompany}
-          onBack={() => setCurrentScreen(getDashboardForRole(currentUser.role))} 
-        />;
-      case 'integrations':
-        return <IntegrationsScreen 
-          user={currentUser} 
-          company={mockCompany}
-          onBack={() => setCurrentScreen(getDashboardForRole(currentUser.role))} 
-        />;
-      default:
-        return <div>Screen not found</div>;
-    }
-  };
-
-  // For authentication screens, render without layout
-  if (currentScreen === 'splash' || !currentUser) {
-    return (
-      <div className="min-h-screen bg-[#F9FAFB]">
-        {renderScreen()}
-        <Toaster position="top-center" richColors />
-      </div>
-    );
-  }
-
-  // For authenticated screens, use web layout
   return (
-    <div className="h-screen bg-[#F9FAFB]">
-      <WebLayout
-        currentScreen={currentScreen}
-        userRole={currentUser.role}
-        user={currentUser}
-        company={mockCompany}
-        onNavigate={handleNavigation}
-        onLogout={handleLogout}
-      >
-        {renderScreen()}
-      </WebLayout>
-      
-      <Toaster position="top-center" richColors />
+    <main className="login-page">
+      <section className="login-copy">
+        <span className="eyebrow">Odoo x Amalthea Hackathon</span>
+        <h1>Expense workflows without the spreadsheet chase.</h1>
+        <p>Submit, review and analyze employee expenses through role-based workflows.</p>
+        <div className="feature-row"><ShieldCheck /> JWT authentication <CheckCircle2 /> Approval audit trail</div>
+      </section>
+      <form className="card login-card" onSubmit={submit}>
+        <div className="brand"><CircleDollarSign /> FlowPay</div>
+        <h2>Welcome back</h2>
+        <label>Email<input value={email} onChange={e => setEmail(e.target.value)} type="email" /></label>
+        <label>Password<input value={password} onChange={e => setPassword(e.target.value)} type="password" /></label>
+        {error && <p className="error">{error}</p>}
+        <button type="submit">Sign in</button>
+        <p className="muted">Demo password: <code>demo123</code></p>
+        <div className="demo-buttons">
+          {DEMO_USERS.map(role => (
+            <button type="button" className="secondary" key={role}
+              onClick={() => setEmail(`${role}@flowpay.dev`)}>
+              {role}
+            </button>
+          ))}
+        </div>
+      </form>
+    </main>
+  );
+}
+
+function App() {
+  const [user, setUser] = useState<User | null>(() => {
+    const raw = localStorage.getItem("flowpay_user");
+    return raw ? JSON.parse(raw) : null;
+  });
+  const [expenses, setExpenses] = useState<Expense[]>([]);
+  const [dashboard, setDashboard] = useState<Dashboard>({ status: [], categories: [] });
+  const [showForm, setShowForm] = useState(false);
+  const [message, setMessage] = useState("");
+
+  const refresh = useCallback(async () => {
+    if (!user) return;
+    try {
+      const [expenseData, dashboardData] = await Promise.all([
+        api<Expense[]>("/expenses"),
+        api<Dashboard>("/dashboard")
+      ]);
+      setExpenses(expenseData);
+      setDashboard(dashboardData);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not load data");
+    }
+  }, [user]);
+
+  useEffect(() => { refresh(); }, [refresh]);
+
+  const totals = useMemo(() => {
+    const map = new Map(dashboard.status.map(row => [row.status, row]));
+    return {
+      pending: map.get("PENDING")?._sum.amount || 0,
+      approved: map.get("APPROVED")?._sum.amount || 0,
+      rejected: map.get("REJECTED")?._count || 0
+    };
+  }, [dashboard]);
+
+  if (!user) return <Login onLogin={setUser} />;
+
+  const logout = () => {
+    setToken();
+    localStorage.removeItem("flowpay_user");
+    setUser(null);
+  };
+
+  const decide = async (id: number, status: "APPROVED" | "REJECTED") => {
+    await api(`/expenses/${id}/decision`, {
+      method: "PATCH",
+      body: JSON.stringify({ status, note: `${status.toLowerCase()} in FlowPay` })
+    });
+    setMessage(`Expense ${status.toLowerCase()}.`);
+    refresh();
+  };
+
+  return (
+    <div className="app-shell">
+      <aside>
+        <div className="brand"><CircleDollarSign /> FlowPay</div>
+        <nav>
+          <a className="active"><ReceiptText /> Expenses</a>
+          <a><BadgeIndianRupee /> Analytics</a>
+          <a><ShieldCheck /> Policies</a>
+        </nav>
+        <div className="profile">
+          <strong>{user.name}</strong><span>{user.role.toLowerCase()}</span>
+          <button className="secondary" onClick={logout}><LogOut size={16} /> Logout</button>
+        </div>
+      </aside>
+      <main className="content">
+        <header>
+          <div><span className="eyebrow">{user.department || "Company"} workspace</span><h1>Expense overview</h1></div>
+          <button onClick={() => setShowForm(true)}><Plus size={18} /> New expense</button>
+        </header>
+        {message && <div className="notice">{message}</div>}
+        <section className="stats">
+          <article className="card"><Clock3 /><span>Pending value</span><strong>₹{totals.pending.toLocaleString()}</strong></article>
+          <article className="card"><CheckCircle2 /><span>Approved value</span><strong>₹{totals.approved.toLocaleString()}</strong></article>
+          <article className="card"><XCircle /><span>Rejected claims</span><strong>{totals.rejected}</strong></article>
+        </section>
+        <section className="grid">
+          <div className="card table-card">
+            <div className="section-title"><div><span className="eyebrow">Live workflow</span><h2>Recent expenses</h2></div></div>
+            <div className="expense-list">
+              {expenses.length === 0 && <p className="empty">No expenses yet.</p>}
+              {expenses.map(expense => (
+                <article className="expense-row" key={expense.id}>
+                  <div className="expense-icon"><ReceiptText /></div>
+                  <div className="expense-main">
+                    <strong>{expense.title}</strong>
+                    <span>{expense.submittedBy?.name} · {expense.category} · {new Date(expense.createdAt).toLocaleDateString()}</span>
+                  </div>
+                  <strong>{expense.currency} {expense.amount.toLocaleString()}</strong>
+                  <span className={`status ${expense.status.toLowerCase()}`}>{expense.status}</span>
+                  {expense.status === "PENDING" && user.role !== "EMPLOYEE" && (
+                    <div className="decision-buttons">
+                      <button onClick={() => decide(expense.id, "APPROVED")} aria-label="Approve"><CheckCircle2 size={17} /></button>
+                      <button className="danger" onClick={() => decide(expense.id, "REJECTED")} aria-label="Reject"><XCircle size={17} /></button>
+                    </div>
+                  )}
+                </article>
+              ))}
+            </div>
+          </div>
+          <div className="card category-card">
+            <span className="eyebrow">Spend distribution</span><h2>Top categories</h2>
+            {dashboard.categories.map(item => {
+              const max = Math.max(...dashboard.categories.map(x => x._sum.amount || 0), 1);
+              return (
+                <div className="category" key={item.category}>
+                  <div><span>{item.category}</span><strong>₹{(item._sum.amount || 0).toLocaleString()}</strong></div>
+                  <div className="bar"><i style={{ width: `${((item._sum.amount || 0) / max) * 100}%` }} /></div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+        {showForm && <ExpenseForm onClose={() => setShowForm(false)} onSaved={() => { setShowForm(false); refresh(); }} />}
+      </main>
     </div>
   );
 }
+
+function ExpenseForm({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
+  const [form, setForm] = useState({ title: "", amount: "", category: "Travel", description: "" });
+  const [error, setError] = useState("");
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    try {
+      await api("/expenses", {
+        method: "POST",
+        body: JSON.stringify({ ...form, amount: Number(form.amount), currency: "INR" })
+      });
+      onSaved();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save expense");
+    }
+  };
+  return (
+    <div className="modal-backdrop" onMouseDown={onClose}>
+      <form className="card modal" onSubmit={submit} onMouseDown={e => e.stopPropagation()}>
+        <div className="section-title"><h2>Submit expense</h2><button type="button" className="secondary" onClick={onClose}>Close</button></div>
+        <label>Title<input required minLength={3} value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} /></label>
+        <label>Amount (INR)<input required type="number" min="1" value={form.amount} onChange={e => setForm({ ...form, amount: e.target.value })} /></label>
+        <label>Category<select value={form.category} onChange={e => setForm({ ...form, category: e.target.value })}><option>Travel</option><option>Meals</option><option>Software</option><option>Office</option><option>Other</option></select></label>
+        <label>Description<textarea value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} /></label>
+        {error && <p className="error">{error}</p>}
+        <button type="submit">Submit for approval</button>
+      </form>
+    </div>
+  );
+}
+
+export default App;
